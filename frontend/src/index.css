@@ -1920,7 +1920,7 @@ img {
     gap: 35px;
     padding-top: 65px;
     padding-bottom: 95px;
-    min-height: auto;
+    
   }
 
   .hero-content {
@@ -2001,7 +2001,7 @@ img {
   }
 
   .skill-card {
-    min-height: auto;
+    
     padding: 24px;
   }
 
@@ -2041,7 +2041,7 @@ img {
   }
 
   .blog-card-content p {
-    min-height: auto;
+    
   }
 
   .contact-grid {

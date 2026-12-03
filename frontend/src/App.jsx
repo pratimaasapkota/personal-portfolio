@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -341,32 +341,45 @@ function HomePage() {
   });
 
   const [formStatus, setFormStatus] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleContact = (event) => {
+  const handleContact = async (event) => {
     event.preventDefault();
 
-    const newMessage = {
-      ...form,
-      id: Date.now(),
-      date: new Date().toLocaleString(),
-      read: false,
-    };
+    setIsSubmitting(true);
+    setFormStatus("");
 
-    const existingMessages = readStorage("portfolio_messages", []);
+    try {
+      const response = await fetch("http://localhost:8787/api/contact", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(form),
+      });
 
-    saveStorage("portfolio_messages", [
-      newMessage,
-      ...existingMessages,
-    ]);
+      const result = await response.json();
 
-    setForm({
-      name: "",
-      email: "",
-      subject: "",
-      message: "",
-    });
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to send message.");
+      }
 
-    setFormStatus("Thank you! Your message has been submitted successfully.");
+      setForm({
+        name: "",
+        email: "",
+        subject: "",
+        message: "",
+      });
+
+      setFormStatus("Thank you! Your message has been sent successfully.");
+    } catch (error) {
+      console.error("Contact form error:", error);
+      setFormStatus(
+        error.message || "Unable to send your message. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -749,8 +762,13 @@ function HomePage() {
                   />
                 </label>
 
-                <button className="primary-button submit-button" type="submit">
-                  Send Message <Send size={16} />
+                <button
+                  className="primary-button submit-button"
+                  type="submit"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? "Sending..." : "Send Message"}
+                  <Send size={16} />
                 </button>
 
                 {formStatus && <p className="form-success">{formStatus}</p>}
@@ -796,13 +814,28 @@ function HomePage() {
 function AdminPage() {
   const [activeTab, setActiveTab] = useState("Overview");
 
+  const [token, setToken] = useState(
+    () => sessionStorage.getItem("admin_token") || ""
+  );
+
+  const [loginForm, setLoginForm] = useState({
+    email: "",
+    password: "",
+  });
+
+  const [loginError, setLoginError] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+
   const [projects, setProjects] = useState(() =>
     readStorage("portfolio_projects", initialProjects)
   );
 
-  const [messages, setMessages] = useState(() =>
-    readStorage("portfolio_messages", [])
-  );
+  const [messages, setMessages] = useState([]);
+  const [isMessagesLoading, setIsMessagesLoading] = useState(false);
+  const [messageError, setMessageError] = useState("");
+
+  const API_BASE_URL = "http://localhost:8788";
+  const API_URL = `${API_BASE_URL}/api/contact`;
 
   const [selectedMessage, setSelectedMessage] = useState(null);
   const [showProjectForm, setShowProjectForm] = useState(false);
@@ -816,15 +849,88 @@ function AdminPage() {
     image: "",
   });
 
+  const handleLogin = async (event) => {
+    event.preventDefault();
+
+    setIsLoggingIn(true);
+    setLoginError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/auth/login`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(loginForm),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Login failed.");
+      }
+
+      sessionStorage.setItem("admin_token", result.token);
+      setToken(result.token);
+
+      setLoginForm({
+        email: "",
+        password: "",
+      });
+
+    } catch (error) {
+      setLoginError(error.message || "Unable to login.");
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem("admin_token");
+    setToken("");
+    setMessages([]);
+    setSelectedMessage(null);
+  };
+
   const tabs = [
     { name: "Overview", icon: <LayoutDashboard size={18} /> },
     { name: "Projects", icon: <FolderKanban size={18} /> },
     { name: "Messages", icon: <MessageSquare size={18} /> },
   ];
 
-  const refreshMessages = () => {
-    setMessages(readStorage("portfolio_messages", []));
+  const refreshMessages = async () => {
+    setIsMessagesLoading(true);
+    setMessageError("");
+
+    try {
+      const response = await fetch(API_URL, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Failed to fetch messages.");
+      }
+
+      setMessages(result.messages || []);
+    } catch (error) {
+      console.error("Fetch messages error:", error);
+      setMessageError(error.message || "Unable to load messages.");
+    } finally {
+      setIsMessagesLoading(false);
+    }
   };
+
+  useEffect(() => {
+    if (token) {
+      refreshMessages();
+    }
+  }, [token]);
 
   const addProject = (event) => {
     event.preventDefault();
@@ -860,25 +966,139 @@ function AdminPage() {
     saveStorage("portfolio_projects", updated);
   };
 
-  const deleteMessage = (id) => {
-    const updated = messages.filter((message) => message.id !== id);
+  const deleteMessage = async (id) => {
+    if (!window.confirm("Delete this message?")) return;
 
-    setMessages(updated);
-    saveStorage("portfolio_messages", updated);
-    setSelectedMessage(null);
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: "DELETE",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Failed to delete message.");
+      }
+
+      setMessages((previous) =>
+        previous.filter((message) => message.id !== id)
+      );
+
+      setSelectedMessage(null);
+      setMessageError("");
+    } catch (error) {
+      console.error("Delete message error:", error);
+      setMessageError(error.message || "Unable to delete message.");
+    }
   };
 
-  const openMessage = (message) => {
-    const updated = messages.map((item) =>
-      item.id === message.id ? { ...item, read: true } : item
-    );
+  const openMessage = async (message) => {
+    try {
+      if (!message.read) {
+        const response = await fetch(
+          `${API_URL}/${message.id}/read`,
+          {
+            method: "PATCH",
+          }
+        );
 
-    setMessages(updated);
-    saveStorage("portfolio_messages", updated);
-    setSelectedMessage({ ...message, read: true });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Failed to mark as read.");
+        }
+      }
+
+      const updatedMessage = {
+        ...message,
+        read: true,
+        status: "read",
+      };
+
+      setMessages((previous) =>
+        previous.map((item) =>
+          item.id === message.id ? updatedMessage : item
+        )
+      );
+
+      setSelectedMessage(updatedMessage);
+      setMessageError("");
+    } catch (error) {
+      console.error("Open message error:", error);
+      setMessageError(error.message || "Unable to open message.");
+    }
   };
 
   const unreadCount = messages.filter((message) => !message.read).length;
+
+  if (!token) {
+    return (
+      <div className="admin-layout">
+        <div className="admin-panel" style={{
+          maxWidth: "430px",
+          width: "90%",
+          margin: "100px auto",
+          padding: "35px"
+        }}>
+          <div style={{ textAlign: "center", marginBottom: "28px" }}>
+            <ShieldCheck size={42} />
+            <h2>Admin Login</h2>
+            <p>Sign in to manage your portfolio.</p>
+          </div>
+
+          <form onSubmit={handleLogin}>
+            <label>
+              Email Address
+              <input
+                type="email"
+                required
+                value={loginForm.email}
+                onChange={(e) =>
+                  setLoginForm({
+                    ...loginForm,
+                    email: e.target.value
+                  })
+                }
+                placeholder="Enter admin email"
+              />
+            </label>
+
+            <label>
+              Password
+              <input
+                type="password"
+                required
+                value={loginForm.password}
+                onChange={(e) =>
+                  setLoginForm({
+                    ...loginForm,
+                    password: e.target.value
+                  })
+                }
+                placeholder="Enter password"
+              />
+            </label>
+
+            {loginError && (
+              <p className="form-success">{loginError}</p>
+            )}
+
+            <button
+              className="primary-button submit-button"
+              type="submit"
+              disabled={isLoggingIn}
+            >
+              {isLoggingIn ? "Signing in..." : "Login"}
+            </button>
+          </form>
+
+          <a href="/" className="back-home">
+            ← Back to Website
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="admin-layout">
@@ -901,7 +1121,10 @@ function AdminPage() {
               onClick={() => {
                 setActiveTab(tab.name);
                 setSelectedMessage(null);
-                refreshMessages();
+
+                if (tab.name === "Messages") {
+                  refreshMessages();
+                }
               }}
             >
               {tab.icon}
@@ -919,9 +1142,9 @@ function AdminPage() {
             <Globe size={17} /> View Website
           </a>
 
-          <a href="/">
-            <LogOut size={17} /> Exit Admin
-          </a>
+          <button onClick={handleLogout}>
+            <LogOut size={17} /> Logout
+          </button>
         </div>
       </aside>
 
@@ -980,6 +1203,7 @@ function AdminPage() {
                 <button
                   onClick={() => {
                     setActiveTab("Messages");
+                    setSelectedMessage(null);
                     refreshMessages();
                   }}
                 >
@@ -1158,7 +1382,16 @@ function AdminPage() {
               </button>
             </div>
 
-            {selectedMessage ? (
+            {messageError && (
+              <p className="form-success">{messageError}</p>
+            )}
+
+            {isMessagesLoading ? (
+              <div className="admin-empty">
+                <MessageSquare size={38} />
+                <h3>Loading messages...</h3>
+              </div>
+            ) : selectedMessage ? (
               <div className="admin-panel message-detail">
                 <button
                   className="text-button"
@@ -1243,6 +1476,7 @@ function AdminPage() {
     </div>
   );
 }
+
 
 export default function App() {
   const isAdmin = window.location.pathname.startsWith("/admin");

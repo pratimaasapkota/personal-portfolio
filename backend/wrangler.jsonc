@@ -1,0 +1,19 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "pratima-portfolio-api",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"observability": {
+		"enabled": true
+	},
+	"d1_databases": [
+		{
+			"binding": "pratima_portfolio_db",
+			"database_name": "pratima-portfolio-db",
+			"database_id": "95a69284-8857-45c9-b7f6-98a717aa2f8b"
+		}
+	]
+}
