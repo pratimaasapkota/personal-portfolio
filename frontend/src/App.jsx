@@ -679,7 +679,7 @@ function HomePage() {
             </div>
           </div>
         </section>
-
+        
         {/* CONTACT */}
         <section className="section contact-section" id="contact">
           <div className="section-container">
