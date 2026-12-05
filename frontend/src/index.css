@@ -2226,3 +2226,27 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Reply with Mail button */
+.reply-email-button {
+  display: inline-flex;
+  border: 0;
+  font: inherit;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 10px;
+  background: #635bdb;
+  color: white;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.reply-email-button:hover {
+  background: #5148c8;
+}

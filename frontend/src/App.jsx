@@ -995,6 +995,32 @@ function AdminPage() {
     }
   };
 
+  const replyByEmail = (message) => {
+    if (!message?.email) {
+      setMessageError("This message does not contain a sender email address.");
+      return;
+    }
+
+    const subject = `Re: ${message.subject || "Your message"}`;
+    const body =
+      `Hi ${message.name || "there"},\n\n` +
+      `Thank you for your message. I am replying to your inquiry.\n\n\n` +
+      `--- Original Message ---\n` +
+      `From: ${message.name || ""}\n` +
+      `Email: ${message.email}\n` +
+      `Subject: ${message.subject || ""}\n\n` +
+      `${message.message || ""}`;
+
+    // Opens Gmail compose in a new tab with the reply fields pre-filled.
+    const gmailComposeUrl =
+      "https://mail.google.com/mail/?view=cm&fs=1" +
+      `&to=${encodeURIComponent(message.email)}` +
+      `&su=${encodeURIComponent(subject)}` +
+      `&body=${encodeURIComponent(body)}`;
+
+    window.open(gmailComposeUrl, "_blank", "noopener,noreferrer");
+  };
+
   const openMessage = async (message) => {
     // Show the message immediately; marking it read is a separate API action.
     setSelectedMessage(message);
@@ -1423,14 +1449,14 @@ function AdminPage() {
                 </div>
 
                 <div className="admin-form-actions">
-                  <a
-                    className="primary-button"
-                    href={`mailto:${selectedMessage.email}?subject=${encodeURIComponent(
-                      "Re: " + selectedMessage.subject
-                    )}`}
+                  <button
+                    type="button"
+                    className="reply-email-button"
+                    onClick={() => replyByEmail(selectedMessage)}
                   >
-                    Reply by Email <Mail size={16} />
-                  </a>
+                    <Mail size={16} />
+                    Reply with Mail
+                  </button>
 
                   <button
                     className="secondary-button"
