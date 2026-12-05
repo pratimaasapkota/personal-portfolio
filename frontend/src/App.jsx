@@ -834,7 +834,7 @@ function AdminPage() {
   const [isMessagesLoading, setIsMessagesLoading] = useState(false);
   const [messageError, setMessageError] = useState("");
 
-  const API_BASE_URL = "http://localhost:8788";
+  const API_BASE_URL = "http://localhost:8787";
   const API_URL = `${API_BASE_URL}/api/contact`;
 
   const [selectedMessage, setSelectedMessage] = useState(null);
@@ -972,6 +972,9 @@ function AdminPage() {
     try {
       const response = await fetch(`${API_URL}/${id}`, {
         method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       const result = await response.json();
@@ -993,20 +996,24 @@ function AdminPage() {
   };
 
   const openMessage = async (message) => {
+    // Show the message immediately; marking it read is a separate API action.
+    setSelectedMessage(message);
+    setMessageError("");
+
+    if (message.read) return;
+
     try {
-      if (!message.read) {
-        const response = await fetch(
-          `${API_URL}/${message.id}/read`,
-          {
-            method: "PATCH",
-          }
-        );
+      const response = await fetch(`${API_URL}/${message.id}/read`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-        const result = await response.json();
+      const result = await response.json();
 
-        if (!response.ok || !result.success) {
-          throw new Error(result.message || "Failed to mark as read.");
-        }
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Failed to mark as read.");
       }
 
       const updatedMessage = {
@@ -1020,12 +1027,13 @@ function AdminPage() {
           item.id === message.id ? updatedMessage : item
         )
       );
-
       setSelectedMessage(updatedMessage);
-      setMessageError("");
     } catch (error) {
-      console.error("Open message error:", error);
-      setMessageError(error.message || "Unable to open message.");
+      console.error("Mark message as read error:", error);
+      // Keep the message open so the admin can still read and reply by email.
+      setMessageError(
+        `Message opened, but it could not be marked as read: ${error.message}`
+      );
     }
   };
 

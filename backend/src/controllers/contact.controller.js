@@ -13,32 +13,37 @@ export const createContactMessage = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Name, email and message are required."
+        message: "Name, email and message are required.",
       });
     }
 
-    const result = await req.db.prepare(`
-      INSERT INTO contact_messages (name, email, subject, message)
-      VALUES (?, ?, ?, ?)
-    `).bind(
-      name.trim(),
-      email.trim(),
-      typeof subject === "string" ? subject.trim() || null : null,
-      message.trim()
-    ).run();
+    const result = await req.db
+      .prepare(`
+        INSERT INTO contact_messages
+          (name, email, subject, message, status)
+        VALUES (?, ?, ?, ?, 'unread')
+      `)
+      .bind(
+        name.trim(),
+        email.trim(),
+        typeof subject === "string" ? subject.trim() || null : null,
+        message.trim()
+      )
+      .run();
+
+    console.log("Contact message inserted:", result.meta.last_row_id);
 
     return res.status(201).json({
       success: true,
       message: "Your message has been sent successfully!",
-      id: result.meta.last_row_id
+      id: result.meta.last_row_id,
     });
-
   } catch (error) {
     console.error("Contact form error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to send message."
+      message: error.message || "Failed to send message.",
     });
   }
 };
@@ -47,29 +52,45 @@ export const createContactMessage = async (req, res) => {
 // GET ALL CONTACT MESSAGES
 export const getContactMessages = async (req, res) => {
   try {
-    const result = await req.db.prepare(`
-      SELECT id, name, email, subject, message, status, created_at
-      FROM contact_messages
-      ORDER BY created_at DESC
-    `).all();
+    const result = await req.db
+      .prepare(`
+        SELECT
+          id,
+          name,
+          email,
+          subject,
+          message,
+          status,
+          created_at
+        FROM contact_messages
+        ORDER BY id DESC
+      `)
+      .all();
 
-    const messages = result.results.map((item) => ({
-      ...item,
+    const messages = (result.results || []).map((item) => ({
+      id: item.id,
+      name: item.name,
+      email: item.email,
+      subject: item.subject || "No subject",
+      message: item.message,
+      status: item.status,
       read: item.status === "read",
-      date: item.created_at
+      date: item.created_at,
     }));
+
+    console.log("Contact messages fetched:", messages.length);
 
     return res.json({
       success: true,
-      messages
+      total: messages.length,
+      messages,
     });
-
   } catch (error) {
     console.error("Fetch messages error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch messages."
+      message: error.message || "Failed to fetch messages.",
     });
   }
 };
@@ -83,34 +104,36 @@ export const markContactMessageRead = async (req, res) => {
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({
         success: false,
-        message: "Invalid message ID."
+        message: "Invalid message ID.",
       });
     }
 
-    const result = await req.db.prepare(`
-      UPDATE contact_messages
-      SET status = 'read'
-      WHERE id = ?
-    `).bind(id).run();
+    const result = await req.db
+      .prepare(`
+        UPDATE contact_messages
+        SET status = 'read'
+        WHERE id = ?
+      `)
+      .bind(id)
+      .run();
 
     if (!result.meta.changes) {
       return res.status(404).json({
         success: false,
-        message: "Message not found."
+        message: "Message not found.",
       });
     }
 
     return res.json({
       success: true,
-      message: "Message marked as read."
+      message: "Message marked as read.",
     });
-
   } catch (error) {
     console.error("Mark read error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to update message."
+      message: error.message || "Failed to update message.",
     });
   }
 };
@@ -124,33 +147,35 @@ export const deleteContactMessage = async (req, res) => {
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({
         success: false,
-        message: "Invalid message ID."
+        message: "Invalid message ID.",
       });
     }
 
-    const result = await req.db.prepare(`
-      DELETE FROM contact_messages
-      WHERE id = ?
-    `).bind(id).run();
+    const result = await req.db
+      .prepare(`
+        DELETE FROM contact_messages
+        WHERE id = ?
+      `)
+      .bind(id)
+      .run();
 
     if (!result.meta.changes) {
       return res.status(404).json({
         success: false,
-        message: "Message not found."
+        message: "Message not found.",
       });
     }
 
     return res.json({
       success: true,
-      message: "Message deleted successfully."
+      message: "Message deleted successfully.",
     });
-
   } catch (error) {
     console.error("Delete message error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to delete message."
+      message: error.message || "Failed to delete message.",
     });
   }
 };
