@@ -12,7 +12,10 @@ const app = express();
 app.use((req, res, next) => {
   const origin = req.headers.origin;
 
-  if (origin === "http://localhost:5173") {
+  if (
+    origin === "http://localhost:5173" ||
+    origin === "https://pratima-sapkota.com.np"
+  ) {
     res.setHeader("Access-Control-Allow-Origin", origin);
   }
 
@@ -33,22 +36,13 @@ app.use((req, res, next) => {
   next();
 });
 
-// Parse JSON request body
 app.use(express.json());
 
-// Connect D1 database and JWT secret
+// D1 database and JWT secret
 app.use((req, res, next) => {
   req.db = env.pratima_portfolio_db;
   req.jwtSecret = env.JWT_SECRET;
   next();
-});
-
-// Home API
-app.get("/", (req, res) => {
-  res.json({
-    success: true,
-    message: "Pratima Portfolio API is running!"
-  });
 });
 
 // Health API
@@ -65,7 +59,7 @@ app.use("/api/auth", authRoutes);
 // Contact API
 app.use("/api/contact", contactRoutes);
 
-// Start Express server
+// API server
 app.listen(3000);
 
 export default httpServerHandler({ port: 3000 });

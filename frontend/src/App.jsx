@@ -350,7 +350,7 @@ function HomePage() {
     setFormStatus("");
 
     try {
-      const response = await fetch("http://localhost:8787/api/contact", {
+      const response = await fetch("/api/contact",  {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -474,11 +474,11 @@ function HomePage() {
                 <h3>Turning Ideas into Intelligent Solutions.</h3>
 
                 <p>
-                  I am a final-year Computer Engineering student at Kathford
-                  International College of Engineering and Management, Nepal.
-*                  My interests include software development, artificial
-                  intelligence, machine learning, and data-driven solutions.
-                </p>
+  I am a final-year Computer Engineering student at Kathford
+  International College of Engineering and Management, Nepal.
+  My interests include software development, artificial
+  intelligence, machine learning, and data-driven solutions.
+</p>
 
                 <p>
                   I believe in learning by building. Through academic and
@@ -834,7 +834,7 @@ function AdminPage() {
   const [isMessagesLoading, setIsMessagesLoading] = useState(false);
   const [messageError, setMessageError] = useState("");
 
-  const API_BASE_URL = "http://localhost:8787";
+const API_BASE_URL = "";
   const API_URL = `${API_BASE_URL}/api/contact`;
 
   const [selectedMessage, setSelectedMessage] = useState(null);
